@@ -1,0 +1,1326 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ผลการตรวจสอบคุณภาพน้ำ</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans Thai"', 'Inter', 'sans-serif']
+          },
+          colors: {
+            lab: {
+              50: '#f0f9ff',
+              100: '#e0f2fe',
+              600: '#0284c7',
+              700: '#0369a1',
+              800: '#075985',
+              900: '#0c4a6e'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background: linear-gradient(180deg, #f0f9ff 0%, #ffffff 32%, #f8fafc 100%);
+      color: #0c4a6e;
+      overflow-x: hidden;
+    }
+    .chart-box {
+      position: relative;
+      height: 290px;
+      width: 100%;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col lg:flex-row">
+
+  <!-- Mobile Top Bar -->
+  <header class="lg:hidden sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-sky-100 px-4 py-3 flex items-center justify-between">
+    <div class="min-w-0">
+      <div class="text-sm font-bold text-sky-950 truncate">ผลการตรวจสอบคุณภาพน้ำ</div>
+      <div class="text-[11px] text-sky-600 truncate">โรงพยาบาลพริ้นซ์ สุวรรณภูมิ</div>
+    </div>
+    <button id="mobileMenuBtn" type="button" onclick="toggleSidebar(true)" class="p-2.5 rounded-xl border border-sky-200 bg-sky-50 text-sky-700 hover:bg-sky-100 shrink-0">
+      <i data-lucide="menu" class="w-5 h-5"></i>
+    </button>
+  </header>
+
+  <!-- Sidebar Backdrop (Mobile) -->
+  <div id="sidebarBackdrop" onclick="toggleSidebar(false)" class="fixed inset-0 bg-sky-950/30 z-40 hidden lg:hidden"></div>
+
+  <!-- Sidebar Navigation -->
+  <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-50 h-screen w-72 shrink-0 bg-white border-r border-sky-100 flex flex-col transition-transform duration-200 -translate-x-full lg:translate-x-0">
+    <div class="p-4 border-b border-sky-100 bg-gradient-to-r from-sky-50 to-white flex items-center justify-between gap-2">
+      <div class="min-w-0">
+        <h1 class="text-base font-bold text-sky-950 leading-tight">ผลการตรวจสอบคุณภาพน้ำ</h1>
+        <p class="text-xs text-sky-600">โรงพยาบาลพริ้นซ์ สุวรรณภูมิ</p>
+      </div>
+      <button type="button" onclick="toggleSidebar(false)" class="lg:hidden p-2 rounded-lg text-sky-600 hover:bg-sky-100 self-start">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <div class="px-4 py-3 border-b border-sky-100 bg-sky-50/40 flex items-center justify-between gap-2">
+      <span id="adminAuthBadge" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-sky-100 text-sky-800">โหมดผู้ชม</span>
+      <button id="openAdminLoginBtn" type="button" onclick="openAdminLoginModal({ mode: 'admin', nav: 'admin-standards' })" class="text-xs font-semibold text-sky-700 hover:underline">
+        เข้าสู่ระบบ Admin
+      </button>
+      <button id="logoutAdminBtn" type="button" onclick="logoutAdmin()" class="hidden text-xs font-semibold text-rose-600 hover:underline">
+        ออกจากระบบ
+      </button>
+    </div>
+
+    <nav class="flex-1 p-3 space-y-1 overflow-y-auto">
+      <button type="button" data-nav="dashboard" onclick="navigateTo('dashboard'); toggleSidebar(false);" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm text-sky-900 hover:bg-sky-50 transition">
+        <i data-lucide="layout-dashboard" class="w-4 h-4 text-sky-600"></i>
+        <span>Dashboard สรุปผล</span>
+      </button>
+
+      <button type="button" data-nav="plan" onclick="navigateTo('plan'); toggleSidebar(false);" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm text-sky-900 hover:bg-sky-50 transition">
+        <i data-lucide="calendar-range" class="w-4 h-4 text-sky-600"></i>
+        <span>แผนการเฝ้าระวัง</span>
+      </button>
+
+      <div class="pt-3 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-sky-500">เฉพาะเจ้าหน้าที่</div>
+
+      <button type="button" data-nav="admin-standards" onclick="navigateTo('admin-standards'); toggleSidebar(false);" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm text-sky-900 hover:bg-sky-50 transition">
+        <span class="flex items-center gap-3">
+          <i data-lucide="shield-check" class="w-4 h-4 text-sky-600"></i>
+          <span>ข้อมูลที่เป็นมาตรฐาน</span>
+        </span>
+        <i data-lucide="lock" class="w-3.5 h-3.5 text-sky-400"></i>
+      </button>
+
+      <button type="button" data-nav="admin-logs" onclick="navigateTo('admin-logs'); toggleSidebar(false);" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm text-sky-900 hover:bg-sky-50 transition">
+        <span class="flex items-center gap-3">
+          <i data-lucide="file-plus-2" class="w-4 h-4 text-sky-600"></i>
+          <span>บันทึกผลการเฝ้าระวัง</span>
+        </span>
+        <i data-lucide="lock" class="w-3.5 h-3.5 text-sky-400"></i>
+      </button>
+    </nav>
+
+    <div class="p-4 border-t border-sky-100 bg-sky-50/30 space-y-2">
+      <button type="button" onclick="resetDemoData()" class="w-full px-3 py-2 rounded-xl text-xs font-medium border border-sky-200 bg-white text-sky-700 hover:bg-sky-50 transition">
+        รีเซ็ตข้อมูลตัวอย่าง
+      </button>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 space-y-6">
+
+    <!-- 1. Dashboard Page -->
+    <section data-page="dashboard" class="space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h2 class="text-xl sm:text-2xl font-bold text-sky-950">Dashboard สรุปผลการตรวจสอบคุณภาพน้ำ</h2>
+          <p class="text-sm text-sky-600">ภาพรวมประจำปี กราฟสรุปผลผ่าน/ไม่ผ่าน แนวโน้มราย Parameter และตารางบันทึกพร้อมไฟล์แนบ</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <select id="dashYearSelect" onchange="renderDashboard()" class="px-3.5 py-2 rounded-xl bg-white border border-sky-200 text-sm font-medium text-sky-900 shadow-sm"></select>
+          <select id="dashTypeSelect" onchange="renderDashboard()" class="px-3.5 py-2 rounded-xl bg-white border border-sky-200 text-sm font-medium text-sky-900 shadow-sm"></select>
+          <select id="dashParamSelect" onchange="renderDashboard()" class="px-3.5 py-2 rounded-xl bg-white border border-sky-200 text-sm font-medium text-sky-900 shadow-sm"></select>
+        </div>
+      </div>
+
+      <!-- KPI Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="bg-white rounded-2xl border border-sky-100 p-5 shadow-sm">
+          <div class="text-xs font-medium text-sky-600">ประเภทน้ำที่ผ่านเกณฑ์</div>
+          <div id="statPassTypes" class="mt-2 text-3xl font-bold text-sky-600">0</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-sky-100 p-5 shadow-sm">
+          <div class="text-xs font-medium text-sky-600">ประเภทน้ำที่ไม่ผ่านเกณฑ์</div>
+          <div id="statFailTypes" class="mt-2 text-3xl font-bold text-rose-500">0</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-sky-100 p-5 shadow-sm">
+          <div class="text-xs font-medium text-sky-600">จำนวนครั้งที่ตรวจทั้งหมด</div>
+          <div id="statTotalLogs" class="mt-2 text-3xl font-bold text-sky-900">0</div>
+        </div>
+      </div>
+
+      <!-- Charts -->
+      <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+        <div class="bg-white rounded-2xl border border-sky-100 p-5 shadow-sm">
+          <h3 class="text-base font-bold text-sky-950 mb-3">สรุปภาพรวมประเภทน้ำ (ผ่าน / ไม่ผ่าน)</h3>
+          <div class="chart-box">
+            <canvas id="summaryPieChart"></canvas>
+          </div>
+        </div>
+        <div class="xl:col-span-2 bg-white rounded-2xl border border-sky-100 p-5 shadow-sm">
+          <h3 class="text-base font-bold text-sky-950 mb-3">แนวโน้มผลการตรวจแต่ละครั้ง (กราฟเส้น)</h3>
+          <div class="chart-box">
+            <canvas id="trendLineChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Logs Table -->
+      <div class="bg-white rounded-2xl border border-sky-100 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-sky-100 bg-sky-50/50 flex items-center justify-between">
+          <h3 class="text-base font-bold text-sky-950">ตารางบันทึกผลการตรวจสอบ</h3>
+          <span class="text-xs text-sky-600">คลิกดูไฟล์หรือดาวน์โหลดได้ทันที</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-sky-50 text-sky-800 text-xs uppercase border-b border-sky-100">
+                <th class="px-4 py-3 font-semibold">วันที่ตรวจ</th>
+                <th class="px-4 py-3 font-semibold">ประเภทของน้ำ</th>
+                <th class="px-4 py-3 font-semibold">Parameter</th>
+                <th class="px-4 py-3 font-semibold">ผลการตรวจ</th>
+                <th class="px-4 py-3 font-semibold">สถานะ</th>
+                <th class="px-4 py-3 font-semibold">รายละเอียด</th>
+                <th class="px-4 py-3 font-semibold">ไฟล์แนบ</th>
+              </tr>
+            </thead>
+            <tbody id="dashboardLogsBody" class="divide-y divide-slate-100 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Surveillance Plan Page -->
+    <section data-page="plan" class="hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h2 class="text-xl sm:text-2xl font-bold text-slate-900">แผนการเฝ้าระวังการปนเปื้อนของน้ำ</h2>
+          <p class="text-sm text-slate-500">เลือกปีเพื่อดูหรือแก้ไขกำหนดการตรวจรายเดือน (Admin สามารถคลิกเลือกเดือนและบันทึกแผนได้)</p>
+        </div>
+        <div class="flex items-center gap-2.5">
+          <select id="planYearSelect" onchange="renderPlanTable()" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-sm font-medium text-slate-700 shadow-sm"></select>
+          <button type="button" onclick="savePlanChanges()" class="px-4 py-2 rounded-xl bg-lab-600 text-white text-sm font-semibold hover:bg-lab-700 transition">
+            บันทึกแผน
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 text-slate-600 text-xs border-b border-slate-200">
+                <th class="px-4 py-3 font-semibold min-w-[170px]">ประเภทของน้ำ</th>
+                <th class="px-3 py-3 font-semibold min-w-[140px]">ความถี่</th>
+                <th class="px-2 py-3 font-semibold text-center">ม.ค.</th>
+                <th class="px-2 py-3 font-semibold text-center">ก.พ.</th>
+                <th class="px-2 py-3 font-semibold text-center">มี.ค.</th>
+                <th class="px-2 py-3 font-semibold text-center">เม.ย.</th>
+                <th class="px-2 py-3 font-semibold text-center">พ.ค.</th>
+                <th class="px-2 py-3 font-semibold text-center">มิ.ย.</th>
+                <th class="px-2 py-3 font-semibold text-center">ก.ค.</th>
+                <th class="px-2 py-3 font-semibold text-center">ส.ค.</th>
+                <th class="px-2 py-3 font-semibold text-center">ก.ย.</th>
+                <th class="px-2 py-3 font-semibold text-center">ต.ค.</th>
+                <th class="px-2 py-3 font-semibold text-center">พ.ย.</th>
+                <th class="px-2 py-3 font-semibold text-center">ธ.ค.</th>
+              </tr>
+            </thead>
+            <tbody id="planTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3.1 Admin Standards Page -->
+    <section data-page="admin-standards" class="hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h2 class="text-xl sm:text-2xl font-bold text-slate-900">ข้อมูลที่เป็นมาตรฐาน (Admin)</h2>
+          <p class="text-sm text-slate-500">กำหนดประเภทน้ำ Parameter และค่ามาตรฐาน เช่น Cooling Tower / Legionella spp. / not detected</p>
+        </div>
+      </div>
+
+      <form onsubmit="addStandard(event)" class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm grid grid-cols-1 md:grid-cols-5 gap-3">
+        <input id="stdWaterType" type="text" required placeholder="ประเภทน้ำ เช่น Cooling Tower" class="px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+        <input id="stdParameter" type="text" required placeholder="Parameter เช่น Legionella spp." class="px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+        <input id="stdValue" type="text" required placeholder="ค่ามาตรฐาน เช่น not detected" class="px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+        <input id="stdUnit" type="text" placeholder="หน่วย (ถ้ามี)" class="px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+        <button type="submit" class="px-4 py-2.5 rounded-xl bg-lab-600 text-white text-sm font-semibold hover:bg-lab-700 transition">
+          + เพิ่มมาตรฐาน
+        </button>
+      </form>
+
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+                <th class="px-4 py-3 font-semibold">ประเภทของน้ำ</th>
+                <th class="px-4 py-3 font-semibold">Parameter</th>
+                <th class="px-4 py-3 font-semibold">ค่ามาตรฐาน</th>
+                <th class="px-4 py-3 font-semibold">หน่วย</th>
+                <th class="px-4 py-3 font-semibold text-right">จัดการ</th>
+              </tr>
+            </thead>
+            <tbody id="standardsTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Change Admin Password Card -->
+      <div class="bg-white rounded-2xl border border-sky-100 p-5 shadow-sm max-w-xl space-y-3">
+        <h3 class="text-base font-bold text-sky-950">เปลี่ยนรหัสผ่าน Admin</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <input id="currentAdminPass" type="password" placeholder="รหัสผ่านปัจจุบัน" class="px-3.5 py-2 rounded-xl border border-sky-200 text-sm" />
+          <input id="newAdminPass" type="password" placeholder="รหัสผ่านใหม่" class="px-3.5 py-2 rounded-xl border border-sky-200 text-sm" />
+          <button type="button" onclick="changeAdminPassword()" class="px-4 py-2 rounded-xl bg-sky-600 text-white text-sm font-semibold hover:bg-sky-700 transition">
+            บันทึกรหัสใหม่
+          </button>
+        </div>
+      </div>
+
+      <!-- Google Apps Script Web App Sync Card -->
+      <div class="bg-white rounded-2xl border border-sky-100 p-5 shadow-sm max-w-2xl space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-base font-bold text-sky-950">เชื่อมต่อ Google Sheets / Drive (Apps Script)</h3>
+          <span id="gasSyncStatus" class="text-xs font-medium text-sky-600">โหมดในเครื่อง (Local)</span>
+        </div>
+        <p class="text-xs text-slate-500">วาง Web App URL ที่ได้จากการ Deploy ใน Apps Script แล้วกดบันทึก จากนั้นกด "รีเซ็ตข้อมูลตัวอย่าง" เพื่อส่งข้อมูลเริ่มต้นขึ้น Google Sheet</p>
+        <div class="flex flex-col sm:flex-row gap-2.5">
+          <input id="gasWebAppUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="flex-1 px-3.5 py-2 rounded-xl border border-sky-200 text-sm" />
+          <button type="button" onclick="saveGasWebAppUrl()" class="px-4 py-2 rounded-xl bg-sky-600 text-white text-sm font-semibold hover:bg-sky-700 transition whitespace-nowrap">
+            บันทึก URL
+          </button>
+          <button type="button" onclick="syncFromGas(true)" class="px-4 py-2 rounded-xl border border-sky-200 bg-sky-50 text-sky-800 text-sm font-semibold hover:bg-sky-100 transition whitespace-nowrap">
+            ดึงจาก Sheet
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3.2 Admin Inspection Logs Page -->
+    <section data-page="admin-logs" class="hidden space-y-6">
+      <div>
+        <h2 class="text-xl sm:text-2xl font-bold text-slate-900">บันทึกผลการเฝ้าระวังการปนเปื้อนของน้ำ (Admin)</h2>
+        <p class="text-sm text-slate-500">เลือกวันที่ ประเภทน้ำ กรอกผลตามมาตรฐาน และแนบไฟล์หลักฐาน</p>
+      </div>
+
+      <form onsubmit="handleSaveInspection(event)" class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-5">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1.5">วันที่ตรวจสอบ</label>
+            <input id="logDate" type="date" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1.5">ประเภทของน้ำ</label>
+            <select id="logWaterType" onchange="renderInspectionParamChecklist()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1.5">เพิ่มประเภทของน้ำใหม่</label>
+            <div class="flex gap-2">
+              <input id="newWaterTypeInput" type="text" placeholder="เช่น น้ำดื่มโรงอาหาร" class="flex-1 px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
+              <button type="button" onclick="addNewWaterType()" class="px-3.5 py-2.5 rounded-xl bg-slate-100 text-slate-800 text-sm font-semibold hover:bg-slate-200 whitespace-nowrap">
+                + เพิ่ม
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-2">รายการที่ตรวจ (อ้างอิงจากข้อมูลที่เป็นมาตรฐาน)</label>
+          <div id="inspectionParamChecklist" class="space-y-2.5"></div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1.5">รายละเอียดอื่นๆ</label>
+            <input id="logNotes" type="text" placeholder="จุดเก็บตัวอย่าง, ผู้ตรวจ, หมายเหตุ..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1.5">แนบไฟล์ผลตรวจ (PDF / รูปภาพ สูงสุด 2.5 MB)</label>
+            <input id="logFile" type="file" accept=".pdf,image/*,.xlsx,.xls,.csv" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white" />
+          </div>
+        </div>
+
+        <div class="flex justify-end">
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-lab-600 text-white text-sm font-semibold hover:bg-lab-700 transition">
+            บันทึกผลการตรวจสอบ
+          </button>
+        </div>
+      </form>
+
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-100">
+          <h3 class="text-base font-bold text-slate-900">รายการบันทึกทั้งหมด</h3>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+                <th class="px-4 py-3 font-semibold">วันที่</th>
+                <th class="px-4 py-3 font-semibold">ประเภทน้ำ</th>
+                <th class="px-4 py-3 font-semibold">Parameter</th>
+                <th class="px-4 py-3 font-semibold">ผลการตรวจ</th>
+                <th class="px-4 py-3 font-semibold">ไฟล์แนบ</th>
+                <th class="px-4 py-3 font-semibold text-right">ลบ</th>
+              </tr>
+            </thead>
+            <tbody id="adminLogsBody" class="divide-y divide-slate-100 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Admin Login Modal -->
+  <div id="adminLoginModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-bold text-slate-900">เข้าสู่ระบบ Admin</h3>
+        <button type="button" onclick="closeAdminLoginModal()" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-500">รหัสผ่านเริ่มต้นสำหรับทดสอบ: <span class="font-semibold text-slate-700">admin1234</span></p>
+      <form onsubmit="submitAdminLogin(event)" class="space-y-3">
+        <input id="adminPasswordInput" type="password" required placeholder="กรอกรหัสผ่าน Admin" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+        <p id="adminLoginError" class="hidden text-xs text-rose-600 font-medium"></p>
+        <div class="flex items-center justify-between gap-2 pt-1">
+          <button type="button" onclick="document.getElementById('adminPasswordInput').value='admin1234'" class="text-xs font-semibold text-lab-700 hover:underline">
+            กรอกรหัสเดโม
+          </button>
+          <div class="flex gap-2">
+            <button type="button" onclick="closeAdminLoginModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-sm text-slate-700">ยกเลิก</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-lab-600 text-white text-sm font-semibold hover:bg-lab-700">เข้าสู่ระบบ</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Attachment Preview Modal -->
+  <div id="attachmentModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-3xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2">
+        <h3 id="attachmentModalTitle" class="text-sm font-bold text-slate-900 truncate">ตัวอย่างไฟล์แนบ</h3>
+        <div class="flex items-center gap-2 shrink-0">
+          <a id="attachmentOpenTabBtn" href="#" target="_blank" rel="noopener noreferrer" class="hidden px-3 py-1.5 rounded-lg border border-sky-200 bg-sky-50 text-sky-800 text-xs font-semibold hover:bg-sky-100">เปิดแท็บใหม่</a>
+          <button id="attachmentDownloadBtn" type="button" class="px-3 py-1.5 rounded-lg bg-lab-600 text-white text-xs font-semibold hover:bg-lab-700">ดาวน์โหลด</button>
+          <button type="button" onclick="closeAttachmentModal()" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+      <div id="attachmentModalBody" class="p-5 max-h-[75vh] overflow-auto"></div>
+    </div>
+  </div>
+
+  <!-- Toast Message -->
+  <div id="toastBox" class="fixed bottom-5 right-5 z-50 hidden px-4 py-3 rounded-xl bg-sky-900 text-white text-sm font-medium shadow-lg"></div>
+
+  <script>
+    const STORAGE_KEY = 'water_surveillance_state_v1';
+    const GAS_URL_KEY = 'water_surveillance_gas_url_v1';
+    const MONTHS_TH = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+
+    function getGasWebAppUrl() {
+      try {
+        return (localStorage.getItem(GAS_URL_KEY) || '').trim();
+      } catch (_) {
+        return '';
+      }
+    }
+
+    function setGasSyncStatus(text, isError = false) {
+      const el = document.getElementById('gasSyncStatus');
+      if (!el) return;
+      el.textContent = text;
+      el.className = isError ? 'text-xs font-semibold text-rose-600' : 'text-xs font-semibold text-sky-600';
+    }
+
+    function saveGasWebAppUrl() {
+      if (!isAdminAuthenticated()) {
+        openAdminLoginModal({ mode: 'admin', nav: 'admin-standards' });
+        return;
+      }
+      const input = document.getElementById('gasWebAppUrlInput');
+      const url = (input?.value || '').trim();
+      if (url && !/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/i.test(url)) {
+        showToast('รูปแบบ Web App URL ไม่ถูกต้อง (ควรลงท้ายด้วย /exec)');
+        return;
+      }
+      try {
+        if (url) localStorage.setItem(GAS_URL_KEY, url);
+        else localStorage.removeItem(GAS_URL_KEY);
+      } catch (_) {}
+      setGasSyncStatus(url ? 'เชื่อมต่อแล้ว' : 'โหมดในเครื่อง (Local)');
+      showToast(url ? 'บันทึก Web App URL แล้ว กำลังดึงข้อมูล...' : 'ล้างการเชื่อมต่อ Apps Script แล้ว');
+      if (url) syncFromGas(false);
+    }
+
+    function callGasJsonp(url, params = {}) {
+      return new Promise((resolve, reject) => {
+        const cbName = '__gasCb_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+        const query = new URLSearchParams({ ...params, callback: cbName });
+        const script = document.createElement('script');
+        const timer = setTimeout(() => {
+          cleanup();
+          reject(new Error('Apps Script timeout'));
+        }, 15000);
+
+        function cleanup() {
+          clearTimeout(timer);
+          try { delete window[cbName]; } catch (_) { window[cbName] = undefined; }
+          if (script.parentNode) script.parentNode.removeChild(script);
+        }
+
+        window[cbName] = (data) => {
+          cleanup();
+          resolve(data);
+        };
+        script.onerror = () => {
+          cleanup();
+          reject(new Error('Failed to load Apps Script'));
+        };
+        script.src = `${url}?${query.toString()}`;
+        document.body.appendChild(script);
+      });
+    }
+
+    async function callGasPost(payload) {
+      const url = getGasWebAppUrl();
+      if (!url) return null;
+      const body = new URLSearchParams({ payload: JSON.stringify(payload) });
+      await fetch(url, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+        body: body.toString()
+      });
+      return { ok: true };
+    }
+
+    async function syncFromGas(showMsg = false) {
+      const url = getGasWebAppUrl();
+      if (!url) {
+        setGasSyncStatus('โหมดในเครื่อง (Local)');
+        return;
+      }
+      setGasSyncStatus('กำลังซิงก์...');
+      try {
+        const res = await callGasJsonp(url, { action: 'getAll' });
+        if (!res || !res.ok) throw new Error(res?.error || 'Sync failed');
+        const remoteState = res.state || {};
+        const remoteLogs = Array.isArray(res.logs) ? res.logs : [];
+        const hasRemoteData =
+          (Array.isArray(remoteState.waterTypes) && remoteState.waterTypes.length > 0) ||
+          (Array.isArray(remoteState.standards) && remoteState.standards.length > 0) ||
+          remoteLogs.length > 0;
+
+        if (hasRemoteData) {
+          state = {
+            ...defaultState(),
+            ...remoteState,
+            logs: remoteLogs
+          };
+          saveState(false);
+          refreshAllViews();
+        }
+        setGasSyncStatus('เชื่อมต่อ Sheet แล้ว');
+        if (showMsg) showToast('ดึงข้อมูลจาก Google Sheet สำเร็จ');
+      } catch (err) {
+        setGasSyncStatus('เชื่อมต่อไม่สำเร็จ', true);
+        if (showMsg) showToast('ดึงข้อมูลจาก Sheet ไม่สำเร็จ (ตรวจสิทธิ์ Anyone)');
+      }
+    }
+
+    function refreshAllViews() {
+      renderPlanYears();
+      renderDashboard();
+      renderPlanTable();
+      renderStandardsTable();
+      renderWaterTypeOptions();
+      renderInspectionParamChecklist();
+      renderInspectionLogsTable();
+    }
+
+    function defaultState() {
+      const year = new Date().getFullYear();
+      const quarterly = [true, false, false, true, false, false, true, false, false, true, false, false];
+      return {
+        adminPassword: 'admin1234',
+        waterTypes: ['Cooling Tower', 'น้ำประปาใช้อุปโภค', 'น้ำ RO / น้ำดื่ม'],
+        standards: [
+          { id: 'std-1', waterType: 'Cooling Tower', parameter: 'Legionella spp.', standardValue: 'not detected', unit: 'CFU/100mL' },
+          { id: 'std-2', waterType: 'น้ำประปาใช้อุปโภค', parameter: 'Residual Chlorine', standardValue: '0.2 - 0.5', unit: 'mg/L' },
+          { id: 'std-3', waterType: 'น้ำ RO / น้ำดื่ม', parameter: 'Total Coliform', standardValue: '0', unit: 'MPN/100mL' }
+        ],
+        plans: {
+          [year]: {
+            'Cooling Tower': { frequency: 'ทุก 3 เดือน', months: [...quarterly] },
+            'น้ำประปาใช้อุปโภค': { frequency: 'รายเดือน', months: Array(12).fill(true) },
+            'น้ำ RO / น้ำดื่ม': { frequency: 'ทุก 3 เดือน', months: [...quarterly] }
+          }
+        },
+        logs: [
+          {
+            id: 'log-demo-1',
+            date: `${year}-01-15`,
+            year,
+            waterType: 'Cooling Tower',
+            notes: 'ตรวจรอบไตรมาส 1 อาคาร A',
+            passed: true,
+            items: [{ parameter: 'Legionella spp.', standardValue: 'not detected', unit: 'CFU/100mL', value: 'not detected', numericValue: 0, passed: true }],
+            attachment: null
+          },
+          {
+            id: 'log-demo-2',
+            date: `${year}-04-12`,
+            year,
+            waterType: 'Cooling Tower',
+            notes: 'ตรวจรอบไตรมาส 2 อาคาร A',
+            passed: false,
+            items: [{ parameter: 'Legionella spp.', standardValue: 'not detected', unit: 'CFU/100mL', value: '15', numericValue: 15, passed: false }],
+            attachment: null
+          }
+        ]
+      };
+    }
+
+    function loadState() {
+      const base = defaultState();
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return base;
+        const parsed = JSON.parse(raw);
+        return {
+          ...base,
+          ...parsed,
+          waterTypes: Array.isArray(parsed.waterTypes) && parsed.waterTypes.length ? parsed.waterTypes : base.waterTypes,
+          standards: Array.isArray(parsed.standards) && parsed.standards.length ? parsed.standards : base.standards,
+          plans: parsed.plans && typeof parsed.plans === 'object' ? parsed.plans : base.plans,
+          logs: Array.isArray(parsed.logs) ? parsed.logs : base.logs
+        };
+      } catch (_) {
+        return base;
+      }
+    }
+
+    function saveState(syncRemote = true) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (_) {
+        showToast('บันทึกข้อมูลลงเครื่องไม่สำเร็จ (พื้นที่เต็ม)');
+      }
+      if (syncRemote && getGasWebAppUrl()) {
+        callGasPost({
+          action: 'saveState',
+          state: {
+            adminPassword: state.adminPassword,
+            waterTypes: state.waterTypes,
+            standards: state.standards,
+            plans: state.plans
+          }
+        }).catch(() => {});
+      }
+    }
+
+    async function resetDemoData() {
+      state = defaultState();
+      saveState(false);
+      refreshAllViews();
+      if (getGasWebAppUrl()) {
+        setGasSyncStatus('กำลังส่งข้อมูลตัวอย่าง...');
+        try {
+          await callGasPost({ action: 'resetDemo', state });
+          setGasSyncStatus('เชื่อมต่อ Sheet แล้ว');
+          showToast('รีเซ็ตและส่งข้อมูลตัวอย่างขึ้น Google Sheet แล้ว');
+          return;
+        } catch (_) {
+          setGasSyncStatus('ส่งข้อมูลไม่สำเร็จ', true);
+        }
+      }
+      showToast('รีเซ็ตข้อมูลตัวอย่างเรียบร้อยแล้ว');
+    }
+
+    let state = loadState();
+    let currentNav = 'dashboard';
+    let pieChartInstance = null;
+    let lineChartInstance = null;
+    let pendingAdminTarget = { mode: 'admin', nav: 'admin-standards' };
+    let activePreviewObjectUrl = null;
+
+    function escapeHtml(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function revokePreviewUrl() {
+      if (activePreviewObjectUrl) {
+        try { URL.revokeObjectURL(activePreviewObjectUrl); } catch (_) {}
+        activePreviewObjectUrl = null;
+      }
+    }
+
+    function dataUrlToBlob(dataUrl, fallbackType = 'application/octet-stream') {
+      const parts = String(dataUrl || '').split(',');
+      if (parts.length < 2) return null;
+      const mimeMatch = parts[0].match(/data:([^;]+);base64/i);
+      const mime = (mimeMatch && mimeMatch[1]) || fallbackType;
+      const binary = atob(parts[1]);
+      const len = binary.length;
+      const bytes = new Uint8Array(len);
+      for (let i = 0; i < len; i++) bytes[i] = binary.charCodeAt(i);
+      return new Blob([bytes], { type: mime });
+    }
+
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      if (!box) return;
+      box.textContent = msg;
+      box.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => box.classList.add('hidden'), 2800);
+    }
+
+    function toggleSidebar(open) {
+      const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('sidebarBackdrop');
+      if (!sidebar || !backdrop) return;
+      if (open) {
+        sidebar.classList.remove('-translate-x-full');
+        backdrop.classList.remove('hidden');
+      } else {
+        sidebar.classList.add('-translate-x-full');
+        backdrop.classList.add('hidden');
+      }
+    }
+
+    function isAdminAuthenticated() {
+      try {
+        return sessionStorage.getItem('water_admin_auth') === '1';
+      } catch (_) {
+        return Boolean(window.__adminAuthed);
+      }
+    }
+
+    function setAdminAuthenticated(flag) {
+      window.__adminAuthed = Boolean(flag);
+      try {
+        if (flag) sessionStorage.setItem('water_admin_auth', '1');
+        else sessionStorage.removeItem('water_admin_auth');
+      } catch (_) {}
+      applyAdminVisuals();
+    }
+
+    function applyAdminVisuals() {
+      const authed = isAdminAuthenticated();
+      const badge = document.getElementById('adminAuthBadge');
+      const loginBtn = document.getElementById('openAdminLoginBtn');
+      const logoutBtn = document.getElementById('logoutAdminBtn');
+      if (badge) {
+        badge.textContent = authed ? 'Admin: เข้าสู่ระบบแล้ว' : 'โหมดผู้ชม';
+        badge.className = authed
+          ? 'px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800'
+          : 'px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600';
+      }
+      if (loginBtn) loginBtn.classList.toggle('hidden', authed);
+      if (logoutBtn) logoutBtn.classList.toggle('hidden', !authed);
+    }
+
+    function openAdminLoginModal(target = { mode: 'admin', nav: 'admin-standards' }) {
+      pendingAdminTarget = target;
+      const modal = document.getElementById('adminLoginModal');
+      const err = document.getElementById('adminLoginError');
+      const input = document.getElementById('adminPasswordInput');
+      if (err) err.classList.add('hidden');
+      if (input) {
+        input.value = '';
+        setTimeout(() => input.focus(), 50);
+      }
+      if (modal) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+    }
+
+    function closeAdminLoginModal() {
+      const modal = document.getElementById('adminLoginModal');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function submitAdminLogin(e) {
+      e.preventDefault();
+      const input = document.getElementById('adminPasswordInput');
+      const err = document.getElementById('adminLoginError');
+      const entered = input ? input.value : '';
+      if (entered === (state.adminPassword || 'admin1234')) {
+        setAdminAuthenticated(true);
+        closeAdminLoginModal();
+        navigateTo(pendingAdminTarget.nav || 'admin-standards');
+        showToast('เข้าสู่ระบบ Admin สำเร็จ');
+      } else if (err) {
+        err.textContent = 'รหัสผ่านไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง';
+        err.classList.remove('hidden');
+      }
+    }
+
+    function logoutAdmin() {
+      setAdminAuthenticated(false);
+      navigateTo('dashboard');
+      showToast('ออกจากระบบ Admin แล้ว');
+    }
+
+    function changeAdminPassword() {
+      if (!isAdminAuthenticated()) {
+        openAdminLoginModal({ mode: 'admin', nav: 'admin-standards' });
+        return;
+      }
+      const cur = document.getElementById('currentAdminPass');
+      const next = document.getElementById('newAdminPass');
+      if ((cur?.value || '') !== (state.adminPassword || 'admin1234')) {
+        showToast('รหัสผ่านปัจจุบันไม่ถูกต้อง');
+        return;
+      }
+      const newPass = (next?.value || '').trim();
+      if (newPass.length < 4) {
+        showToast('รหัสผ่านใหม่อย่างน้อย 4 ตัวอักษร');
+        return;
+      }
+      state.adminPassword = newPass;
+      saveState();
+      if (cur) cur.value = '';
+      if (next) next.value = '';
+      showToast('เปลี่ยนรหัสผ่าน Admin เรียบร้อยแล้ว');
+    }
+
+    function navigateTo(navKey, skipPrompt = false) {
+      if (navKey.startsWith('admin-') && !isAdminAuthenticated()) {
+        if (!skipPrompt) openAdminLoginModal({ mode: 'admin', nav: navKey });
+        navKey = 'dashboard';
+      }
+      currentNav = navKey;
+
+      document.querySelectorAll('[data-page]').forEach(sec => {
+        sec.classList.toggle('hidden', sec.dataset.page !== currentNav);
+      });
+      document.querySelectorAll('[data-nav]').forEach(btn => {
+        const active = btn.dataset.nav === currentNav;
+        btn.classList.toggle('bg-sky-100', active);
+        btn.classList.toggle('text-sky-900', active);
+        btn.classList.toggle('font-semibold', active);
+      });
+
+      if (currentNav === 'dashboard') renderDashboard();
+      if (currentNav === 'plan') renderPlanTable();
+      if (currentNav === 'admin-standards') renderStandardsTable();
+      if (currentNav === 'admin-logs') {
+        renderWaterTypeOptions();
+        renderInspectionParamChecklist();
+        renderInspectionLogsTable();
+      }
+    }
+
+    function renderDashboard() {
+      const yearSelect = document.getElementById('dashYearSelect');
+      const typeSelect = document.getElementById('dashTypeSelect');
+      const paramSelect = document.getElementById('dashParamSelect');
+      const tbody = document.getElementById('dashboardLogsBody');
+      if (!tbody) return;
+
+      const years = Array.from(new Set([new Date().getFullYear(), ...state.logs.map(l => Number(l.year)).filter(Boolean)])).sort((a, b) => b - a);
+      if (yearSelect) {
+        const prev = yearSelect.value || String(years[0] || 'all');
+        yearSelect.innerHTML = `<option value="all">ทุกปี</option>` + years.map(y => `<option value="${y}">${y}</option>`).join('');
+        yearSelect.value = Array.from(yearSelect.options).some(o => o.value === prev) ? prev : 'all';
+      }
+
+      const selectedYear = yearSelect?.value || 'all';
+      const byYear = state.logs.filter(l => selectedYear === 'all' || String(l.year) === String(selectedYear));
+
+      const waterTypes = Array.from(new Set([...state.waterTypes, ...byYear.map(l => l.waterType)]));
+      if (typeSelect) {
+        const prevType = typeSelect.value || 'all';
+        typeSelect.innerHTML = `<option value="all">ทุกประเภทน้ำ</option>` + waterTypes.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
+        typeSelect.value = Array.from(typeSelect.options).some(o => o.value === prevType) ? prevType : 'all';
+      }
+
+      const selectedType = typeSelect?.value || 'all';
+      const byType = byYear.filter(l => selectedType === 'all' || l.waterType === selectedType);
+
+      const params = Array.from(new Set(byType.flatMap(l => (l.items || []).map(i => i.parameter)).filter(Boolean)));
+      if (paramSelect) {
+        const prevParam = paramSelect.value || 'all';
+        paramSelect.innerHTML = `<option value="all">ทุก Parameter</option>` + params.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('');
+        paramSelect.value = Array.from(paramSelect.options).some(o => o.value === prevParam) ? prevParam : 'all';
+      }
+
+      const selectedParam = paramSelect?.value || 'all';
+      const finalLogs = byType.filter(l => selectedParam === 'all' || (l.items || []).some(i => i.parameter === selectedParam));
+
+      const statusMap = new Map();
+      byYear.forEach(log => {
+        const passed = log.passed !== undefined ? log.passed : (log.items || []).every(i => i.passed);
+        const prev = statusMap.get(log.waterType);
+        statusMap.set(log.waterType, prev === undefined ? passed : (prev && passed));
+      });
+
+      let passCount = 0;
+      let failCount = 0;
+      statusMap.forEach(ok => ok ? passCount++ : failCount++);
+
+      document.getElementById('statPassTypes').textContent = String(passCount);
+      document.getElementById('statFailTypes').textContent = String(failCount);
+      document.getElementById('statTotalLogs').textContent = String(byYear.length);
+
+      if (window.Chart) {
+        const pieCtx = document.getElementById('summaryPieChart')?.getContext('2d');
+        if (pieCtx) {
+          if (pieChartInstance) pieChartInstance.destroy();
+          pieChartInstance = new Chart(pieCtx, {
+            type: 'doughnut',
+            data: {
+              labels: ['ผ่านเกณฑ์', 'ไม่ผ่านเกณฑ์'],
+              datasets: [{ data: [passCount, failCount], backgroundColor: ['#0284c7', '#fb7185'], borderWidth: 0 }]
+            },
+            options: { responsive: true, maintainAspectRatio: false }
+          });
+        }
+
+        const lineCtx = document.getElementById('trendLineChart')?.getContext('2d');
+        if (lineCtx) {
+          const sorted = [...finalLogs].sort((a, b) => String(a.date).localeCompare(String(b.date)));
+          const labels = sorted.map(l => l.date);
+          const values = sorted.map(l => {
+            const items = l.items || [];
+            const target = selectedParam === 'all' ? items[0] : items.find(i => i.parameter === selectedParam);
+            if (!target) return null;
+            return typeof target.numericValue === 'number' && Number.isFinite(target.numericValue) ? target.numericValue : (target.passed ? 1 : 0);
+          });
+          if (lineChartInstance) lineChartInstance.destroy();
+          lineChartInstance = new Chart(lineCtx, {
+            type: 'line',
+            data: {
+              labels,
+              datasets: [{
+                label: selectedParam === 'all' ? 'ผลการตรวจ' : selectedParam,
+                data: values,
+                borderColor: '#0284c7',
+                backgroundColor: 'rgba(2, 132, 199, 0.12)',
+                tension: 0.3,
+                fill: true,
+                spanGaps: true
+              }]
+            },
+            options: { responsive: true, maintainAspectRatio: false }
+          });
+        }
+      }
+
+      tbody.innerHTML = finalLogs.length ? finalLogs.map(log => {
+        const filteredItems = (log.items || []).filter(i => selectedParam === 'all' || i.parameter === selectedParam);
+        const paramsHtml = filteredItems.map(i => escapeHtml(i.parameter || '-')).join('<br>') || '-';
+        const resultsHtml = filteredItems.map(i => {
+          const unitStr = i.unit ? ` ${escapeHtml(i.unit)}` : '';
+          return `<b>${escapeHtml(i.value || '-')}</b>${unitStr} <span class="text-sky-600">(${i.passed ? 'ผ่าน' : 'ไม่ผ่าน'})</span>`;
+        }).join('<br>') || '-';
+        const passed = log.passed !== undefined ? log.passed : (log.items || []).every(i => i.passed);
+        const attachHtml = log.attachment
+          ? `<div class="flex items-center gap-2">
+               <button type="button" onclick="previewAttachment('${log.id}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-sky-100 text-sky-800 hover:bg-sky-200">ดูไฟล์</button>
+               <button type="button" onclick="downloadAttachment('${log.id}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-sky-200 text-sky-700 hover:bg-sky-50">ดาวน์โหลด</button>
+             </div>`
+          : `<span class="text-xs text-sky-400">ไม่มีไฟล์</span>`;
+        return `
+          <tr class="hover:bg-sky-50/50">
+            <td class="px-4 py-3 whitespace-nowrap text-sky-900">${escapeHtml(log.date)}</td>
+            <td class="px-4 py-3 font-semibold text-sky-950">${escapeHtml(log.waterType)}</td>
+            <td class="px-4 py-3 text-xs text-sky-900">${paramsHtml}</td>
+            <td class="px-4 py-3 text-xs text-sky-800">${resultsHtml}</td>
+            <td class="px-4 py-3 whitespace-nowrap">
+              <span class="px-2.5 py-1 rounded-full text-xs font-semibold ${passed ? 'bg-sky-100 text-sky-800' : 'bg-rose-100 text-rose-800'}">
+                ${passed ? 'ผ่านเกณฑ์' : 'ไม่ผ่านเกณฑ์'}
+              </span>
+            </td>
+            <td class="px-4 py-3 text-sky-700">${escapeHtml(log.notes || '-')}</td>
+            <td class="px-4 py-3 whitespace-nowrap">${attachHtml}</td>
+          </tr>
+        `;
+      }).join('') : `<tr><td colspan="7" class="px-4 py-8 text-center text-sky-400">ไม่พบข้อมูลผลการตรวจสอบ</td></tr>`;
+    }
+
+    function renderPlanYears() {
+      const sel = document.getElementById('planYearSelect');
+      if (!sel) return;
+      const curYear = new Date().getFullYear();
+      const years = Array.from(new Set([curYear - 1, curYear, curYear + 1, ...Object.keys(state.plans).map(Number)])).sort((a, b) => b - a);
+      const prev = sel.value || String(curYear);
+      sel.innerHTML = years.map(y => `<option value="${y}">${y}</option>`).join('');
+      sel.value = years.includes(Number(prev)) ? prev : String(curYear);
+    }
+
+    function renderPlanTable() {
+      renderPlanYears();
+      const year = Number(document.getElementById('planYearSelect')?.value || new Date().getFullYear());
+      if (!state.plans[year]) state.plans[year] = {};
+      const tbody = document.getElementById('planTableBody');
+      if (!tbody) return;
+
+      tbody.innerHTML = state.waterTypes.map(type => {
+        if (!state.plans[year][type]) {
+          state.plans[year][type] = { frequency: 'ทุก 3 เดือน', months: [true, false, false, true, false, false, true, false, false, true, false, false] };
+        }
+        const plan = state.plans[year][type];
+        const checks = MONTHS_TH.map((m, idx) => `
+          <td class="px-2 py-3 text-center">
+            <input type="checkbox" data-plan-type="${escapeHtml(type)}" data-month="${idx}" ${plan.months[idx] ? 'checked' : ''} class="w-4 h-4 rounded accent-lab-600 cursor-pointer" />
+          </td>
+        `).join('');
+        return `
+          <tr>
+            <td class="px-4 py-3 font-semibold text-slate-900">${escapeHtml(type)}</td>
+            <td class="px-3 py-3">
+              <input type="text" data-plan-freq="${escapeHtml(type)}" value="${escapeHtml(plan.frequency || '')}" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs" />
+            </td>
+            ${checks}
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function savePlanChanges() {
+      if (!isAdminAuthenticated()) {
+        openAdminLoginModal({ mode: 'admin', nav: 'plan' });
+        return;
+      }
+      const year = Number(document.getElementById('planYearSelect')?.value || new Date().getFullYear());
+      if (!state.plans[year]) state.plans[year] = {};
+
+      state.waterTypes.forEach(type => {
+        const freqInput = document.querySelector(`[data-plan-freq="${CSS.escape(type)}"]`);
+        const months = Array.from({ length: 12 }, (_, idx) => {
+          const cb = document.querySelector(`[data-plan-type="${CSS.escape(type)}"][data-month="${idx}"]`);
+          return Boolean(cb && cb.checked);
+        });
+        state.plans[year][type] = {
+          frequency: freqInput ? freqInput.value.trim() : 'กำหนดเอง',
+          months
+        };
+      });
+      saveState();
+      showToast(`บันทึกแผนการเฝ้าระวังปี ${year} เรียบร้อยแล้ว`);
+    }
+
+    function addStandard(e) {
+      e.preventDefault();
+      if (!isAdminAuthenticated()) {
+        openAdminLoginModal({ mode: 'admin', nav: 'admin-standards' });
+        return;
+      }
+      const waterType = document.getElementById('stdWaterType').value.trim();
+      const parameter = document.getElementById('stdParameter').value.trim();
+      const standardValue = document.getElementById('stdValue').value.trim();
+      const unit = document.getElementById('stdUnit').value.trim();
+      if (!waterType || !parameter || !standardValue) return;
+
+      state.standards.push({ id: 'std-' + Date.now(), waterType, parameter, standardValue, unit });
+      if (!state.waterTypes.includes(waterType)) state.waterTypes.push(waterType);
+      saveState();
+
+      document.getElementById('stdWaterType').value = '';
+      document.getElementById('stdParameter').value = '';
+      document.getElementById('stdValue').value = '';
+      document.getElementById('stdUnit').value = '';
+      renderStandardsTable();
+      renderWaterTypeOptions();
+      showToast('เพิ่มข้อมูลมาตรฐานเรียบร้อยแล้ว');
+    }
+
+    function deleteStandard(id) {
+      if (!isAdminAuthenticated()) return;
+      state.standards = state.standards.filter(s => s.id !== id);
+      saveState();
+      renderStandardsTable();
+      showToast('ลบข้อมูลมาตรฐานแล้ว');
+    }
+
+    function renderStandardsTable() {
+      const urlInput = document.getElementById('gasWebAppUrlInput');
+      if (urlInput && document.activeElement !== urlInput) {
+        urlInput.value = getGasWebAppUrl();
+      }
+      const tbody = document.getElementById('standardsTableBody');
+      if (!tbody) return;
+      tbody.innerHTML = state.standards.length ? state.standards.map(s => `
+        <tr>
+          <td class="px-4 py-3 font-semibold text-slate-900">${escapeHtml(s.waterType)}</td>
+          <td class="px-4 py-3 text-slate-700">${escapeHtml(s.parameter)}</td>
+          <td class="px-4 py-3 text-lab-700 font-medium">${escapeHtml(s.standardValue)}</td>
+          <td class="px-4 py-3 text-slate-500">${escapeHtml(s.unit || '-')}</td>
+          <td class="px-4 py-3 text-right">
+            <button type="button" onclick="deleteStandard('${s.id}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100">ลบ</button>
+          </td>
+        </tr>
+      `).join('') : `<tr><td colspan="5" class="px-4 py-6 text-center text-slate-400">ยังไม่มีข้อมูลมาตรฐาน</td></tr>`;
+    }
+
+    function renderWaterTypeOptions() {
+      const sel = document.getElementById('logWaterType');
+      if (!sel) return;
+      const prev = sel.value;
+      sel.innerHTML = state.waterTypes.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
+      if (prev && state.waterTypes.includes(prev)) sel.value = prev;
+    }
+
+    function renderInspectionParamChecklist() {
+      const type = document.getElementById('logWaterType')?.value || '';
+      const box = document.getElementById('inspectionParamChecklist');
+      if (!box) return;
+      const matched = state.standards.filter(s => s.waterType === type);
+      const list = matched.length ? matched : [{ parameter: 'ผลตรวจทั่วไป', standardValue: 'ผ่านเกณฑ์', unit: '' }];
+
+      box.innerHTML = list.map(s => `
+        <div data-param-row data-parameter="${escapeHtml(s.parameter)}" data-standard-value="${escapeHtml(s.standardValue)}" data-unit="${escapeHtml(s.unit || '')}" class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 grid grid-cols-1 md:grid-cols-4 gap-3 items-center">
+          <div>
+            <div class="text-sm font-semibold text-slate-900">${escapeHtml(s.parameter)}</div>
+            <div class="text-xs text-slate-500">มาตรฐาน: ${escapeHtml(s.standardValue)} ${escapeHtml(s.unit || '')}</div>
+          </div>
+          <input type="text" data-param-value placeholder="กรอกผลที่ตรวจได้" class="md:col-span-2 px-3 py-2 rounded-lg border border-slate-200 bg-white text-sm" />
+          <select data-param-status class="px-3 py-2 rounded-lg border border-slate-200 bg-white text-sm font-medium">
+            <option value="pass">ผ่านเกณฑ์</option>
+            <option value="fail">ไม่ผ่านเกณฑ์</option>
+          </select>
+        </div>
+      `).join('');
+    }
+
+    function addNewWaterType() {
+      if (!isAdminAuthenticated()) {
+        openAdminLoginModal({ mode: 'admin', nav: 'admin-logs' });
+        return;
+      }
+      const input = document.getElementById('newWaterTypeInput');
+      const name = (input?.value || '').trim();
+      if (!name) {
+        showToast('กรุณากรอกชื่อประเภทของน้ำ');
+        return;
+      }
+      if (!state.waterTypes.includes(name)) state.waterTypes.push(name);
+      saveState();
+      if (input) input.value = '';
+      renderWaterTypeOptions();
+      const sel = document.getElementById('logWaterType');
+      if (sel) {
+        sel.value = name;
+        renderInspectionParamChecklist();
+      }
+      showToast(`เพิ่มประเภทน้ำ "${name}" แล้ว`);
+    }
+
+    async function handleSaveInspection(e) {
+      e.preventDefault();
+      if (!isAdminAuthenticated()) {
+        openAdminLoginModal({ mode: 'admin', nav: 'admin-logs' });
+        return;
+      }
+      const date = document.getElementById('logDate').value || new Date().toISOString().slice(0, 10);
+      const waterType = document.getElementById('logWaterType').value;
+      const notes = document.getElementById('logNotes').value.trim();
+      const fileInput = document.getElementById('logFile');
+
+      let attachment = null;
+      if (fileInput?.files?.[0]) {
+        const file = fileInput.files[0];
+        if (file.size > 2.5 * 1024 * 1024) {
+          showToast('ไฟล์แนบใหญ่เกิน 2.5 MB');
+          return;
+        }
+        const dataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => reject(new Error('read error'));
+          reader.readAsDataURL(file);
+        });
+        attachment = { name: file.name, type: file.type || 'application/octet-stream', size: file.size, dataUrl };
+      }
+
+      const items = Array.from(document.querySelectorAll('[data-param-row]')).map(row => {
+        const value = (row.querySelector('[data-param-value]')?.value || '').trim();
+        const passed = (row.querySelector('[data-param-status]')?.value || 'pass') === 'pass';
+        const num = parseFloat(value);
+        return {
+          parameter: row.dataset.parameter || '',
+          standardValue: row.dataset.standardValue || '',
+          unit: row.dataset.unit || '',
+          value,
+          numericValue: Number.isFinite(num) ? num : null,
+          passed
+        };
+      });
+
+      const log = {
+        id: 'log-' + Date.now(),
+        date,
+        year: new Date(date).getFullYear(),
+        waterType,
+        notes,
+        items,
+        passed: items.every(i => i.passed),
+        attachment
+      };
+
+      state.logs.unshift(log);
+      saveState(false);
+      if (fileInput) fileInput.value = '';
+      document.getElementById('logNotes').value = '';
+      renderInspectionLogsTable();
+      renderDashboard();
+      if (getGasWebAppUrl()) {
+        setGasSyncStatus('กำลังอัปโหลด...');
+        callGasPost({ action: 'addLog', log })
+          .then(() => {
+            setGasSyncStatus('เชื่อมต่อ Sheet แล้ว');
+            setTimeout(() => syncFromGas(false), 1200);
+          })
+          .catch(() => setGasSyncStatus('อัปโหลดไม่สำเร็จ', true));
+      }
+      showToast('บันทึกผลการตรวจสอบเรียบร้อยแล้ว');
+    }
+
+    function deleteLog(id) {
+      if (!isAdminAuthenticated()) return;
+      state.logs = state.logs.filter(l => l.id !== id);
+      saveState(false);
+      renderInspectionLogsTable();
+      renderDashboard();
+      if (getGasWebAppUrl()) {
+        callGasPost({ action: 'deleteLog', id }).catch(() => {});
+      }
+      showToast('ลบรายการบันทึกแล้ว');
+    }
+
+    function renderInspectionLogsTable() {
+      const tbody = document.getElementById('adminLogsBody');
+      if (!tbody) return;
+      tbody.innerHTML = state.logs.length ? state.logs.map(log => {
+        const attach = log.attachment
+          ? `<button type="button" onclick="previewAttachment('${log.id}')" class="text-xs font-semibold text-lab-700 hover:underline">${escapeHtml(log.attachment.name)}</button>`
+          : `<span class="text-xs text-slate-400">-</span>`;
+        const items = log.items || [];
+        const paramsHtml = items.map(i => escapeHtml(i.parameter || '-')).join('<br>') || '-';
+        const resultsHtml = items.map(i => {
+          const unitStr = i.unit ? ` ${escapeHtml(i.unit)}` : '';
+          return `${escapeHtml(i.value || '-')}${unitStr} (${i.passed ? 'ผ่าน' : 'ไม่ผ่าน'})`;
+        }).join('<br>') || '-';
+        return `
+          <tr>
+            <td class="px-4 py-3 whitespace-nowrap">${escapeHtml(log.date)}</td>
+            <td class="px-4 py-3 font-semibold">${escapeHtml(log.waterType)}</td>
+            <td class="px-4 py-3 text-xs text-slate-700">${paramsHtml}</td>
+            <td class="px-4 py-3 text-xs text-slate-600">${resultsHtml}</td>
+            <td class="px-4 py-3">${attach}</td>
+            <td class="px-4 py-3 text-right">
+              <button type="button" onclick="deleteLog('${log.id}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100">ลบ</button>
+            </td>
+          </tr>
+        `;
+      }).join('') : `<tr><td colspan="6" class="px-4 py-6 text-center text-slate-400">ยังไม่มีรายการบันทึก</td></tr>`;
+    }
+
+    function downloadAttachment(logId) {
+      const log = state.logs.find(l => l.id === logId);
+      if (!log?.attachment?.dataUrl) {
+        showToast('ไม่พบไฟล์แนบ');
+        return;
+      }
+      const blob = dataUrlToBlob(log.attachment.dataUrl, log.attachment.type);
+      const url = blob ? URL.createObjectURL(blob) : log.attachment.dataUrl;
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = log.attachment.name || 'attachment';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      if (blob) setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+
+    function previewAttachment(logId) {
+      const log = state.logs.find(l => l.id === logId);
+      if (!log?.attachment) return;
+      revokePreviewUrl();
+
+      const modal = document.getElementById('attachmentModal');
+      const body = document.getElementById('attachmentModalBody');
+      const title = document.getElementById('attachmentModalTitle');
+      const dlBtn = document.getElementById('attachmentDownloadBtn');
+      const openTabBtn = document.getElementById('attachmentOpenTabBtn');
+      if (title) title.textContent = log.attachment.name;
+      if (dlBtn) dlBtn.onclick = () => downloadAttachment(logId);
+      if (openTabBtn) openTabBtn.classList.add('hidden');
+
+      const { type, dataUrl, name, previewUrl, viewUrl } = log.attachment;
+      const isPdf = type === 'application/pdf' || /\.pdf$/i.test(name || '');
+      const isImage = (type || '').startsWith('image/') || /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(name || '');
+
+      if (previewUrl) {
+        if (openTabBtn) {
+          openTabBtn.href = viewUrl || previewUrl;
+          openTabBtn.classList.remove('hidden');
+        }
+        body.innerHTML = `<iframe src="${escapeHtml(previewUrl)}" class="w-full h-[65vh] rounded-xl border border-slate-200" allow="autoplay"></iframe>`;
+      } else if (!dataUrl) {
+        body.innerHTML = `<p class="text-sm text-slate-600">${escapeHtml(name)}</p>`;
+      } else if (isImage) {
+        body.innerHTML = `<img src="${dataUrl}" alt="${escapeHtml(name)}" class="max-h-[65vh] mx-auto rounded-xl border border-slate-200" />`;
+      } else if (isPdf) {
+        const blob = dataUrlToBlob(dataUrl, 'application/pdf');
+        const blobUrl = blob ? URL.createObjectURL(blob) : dataUrl;
+        if (blob) activePreviewObjectUrl = blobUrl;
+        if (openTabBtn) {
+          openTabBtn.href = blobUrl;
+          openTabBtn.classList.remove('hidden');
+        }
+        body.innerHTML = `
+          <object data="${escapeHtml(blobUrl)}" type="application/pdf" class="w-full h-[65vh] rounded-xl border border-slate-200">
+            <iframe src="${escapeHtml(blobUrl)}" class="w-full h-[65vh] rounded-xl border border-slate-200"></iframe>
+          </object>
+          <p class="mt-2 text-xs text-slate-500 text-center">หากเบราว์เซอร์หรือหน้าต่าง Preview บล็อกการฝัง PDF สามารถกด "เปิดแท็บใหม่" หรือ "ดาวน์โหลด" ได้ครับ</p>
+        `;
+      } else {
+        body.innerHTML = `<div class="p-6 text-center text-sm text-slate-600">${escapeHtml(name)} — กรุณากดดาวน์โหลดเพื่อเปิดไฟล์</div>`;
+      }
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeAttachmentModal() {
+      revokePreviewUrl();
+      const modal = document.getElementById('attachmentModal');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const dateInput = document.getElementById('logDate');
+      if (dateInput && !dateInput.value) dateInput.value = new Date().toISOString().slice(0, 10);
+      applyAdminVisuals();
+      navigateTo('dashboard', true);
+      if (getGasWebAppUrl()) {
+        syncFromGas(false);
+      }
+      if (window.lucide?.createIcons) window.lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
